@@ -6,16 +6,29 @@ import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   DOG_RADIUS,
+  GATE_CLAIM,
+  GATE_LOOK,
+  GATE_STOP_GAP,
   HONK_CHANCE,
   HONK_FIRST_WAIT,
   HONK_INTERVAL,
   HONK_VISUAL_TIME,
   LANE_CENTERS,
   SAFE_FOLLOW_GAP,
+  STOP_OFFSET,
   TRAFFIC_SPAWN_MARGIN,
+  VEHICLE_ACCEL,
   VEHICLE_BLOCK_DECEL,
   VEHICLE_BOX_STOP_GAP,
+  VEHICLE_BRAKE,
   VEHICLE_TYPES,
+  YIELD_DECEL,
+  YIELD_GHOST_TIME,
+  YIELD_HORIZON,
+  YIELD_PATIENCE,
+  YIELD_POSE_STEP,
+  YIELD_STOP_BACK,
+  YIELD_WAIT_CAP,
 } from '../config/constants.js';
 
 /**
@@ -211,12 +224,102 @@ function createAllLaneSpecs() {
   ];
 }
 
+// 以多顆圓近似車身（沿車長排列），供跨車道碰撞預測使用
+const BODY_CIRCLES = {
+  moto: { r: 7, offs: [-5, 5] },
+  car: { r: 11, offs: [-9, 0, 9] },
+  truck: { r: 14, offs: [-16, 0, 16] },
+};
+const BODY_MARGIN = 5;
+
+function bodiesOverlap(pa, typeA, pb, typeB, margin = BODY_MARGIN) {
+  const A = BODY_CIRCLES[typeA];
+  const B = BODY_CIRCLES[typeB];
+  const ca = Math.cos(pa.heading);
+  const sa = Math.sin(pa.heading);
+  const cb = Math.cos(pb.heading);
+  const sb = Math.sin(pb.heading);
+  const lim = A.r + B.r + margin;
+  const limSq = lim * lim;
+  for (const oa of A.offs) {
+    const ax = pa.x + ca * oa;
+    const ay = pa.y + sa * oa;
+    for (const ob of B.offs) {
+      const dx = ax - (pb.x + cb * ob);
+      const dy = ay - (pb.y + sb * ob);
+      if (dx * dx + dy * dy < limSq) return true;
+    }
+  }
+  return false;
+}
+
+/** 從現在起 t 秒內的預估行進距離（不受阻時加速至極速；受阻時視為煞車停止） */
+function travelDistance(speed, vmax, t, held) {
+  if (held) {
+    const tStop = speed / VEHICLE_BRAKE;
+    const tt = Math.min(t, tStop);
+    return speed * tt - 0.5 * VEHICLE_BRAKE * tt * tt;
+  }
+  const tAcc = Math.max(0, (vmax - speed) / VEHICLE_ACCEL);
+  if (t <= tAcc) return speed * t + 0.5 * VEHICLE_ACCEL * t * t;
+  return speed * tAcc + 0.5 * VEHICLE_ACCEL * tAcc * tAcc + vmax * (t - tAcc);
+}
+
+/** 預先計算哪些車道組合的路徑會相交／靠近（同車道由跟車邏輯處理） */
+function buildLaneConflictMap(specs) {
+  const pts = specs.map((spec) => {
+    const out = [];
+    for (let s = 0; s <= spec.path.totalLength; s += 4) out.push(samplePose(spec.path, s));
+    return out;
+  });
+  const map = new Map();
+  for (let i = 0; i < specs.length; i++) {
+    for (let j = 0; j < specs.length; j++) {
+      if (i === j) continue;
+      let near = false;
+      for (const a of pts[i]) {
+        for (const b of pts[j]) {
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          if (dx * dx + dy * dy < 36 * 36) {
+            near = true;
+            break;
+          }
+        }
+        if (near) break;
+      }
+      if (near) map.set(`${specs[i].id}|${specs[j].id}`, true);
+    }
+  }
+  return map;
+}
+
+/** 路徑穿越「路口＋斑馬線」範圍（停止線所圍區域）的弧長區間 */
+function computeGate(path) {
+  const x0 = BOX_LEFT - STOP_OFFSET;
+  const x1 = BOX_RIGHT + STOP_OFFSET;
+  const y0 = BOX_TOP - STOP_OFFSET;
+  const y1 = BOX_BOTTOM + STOP_OFFSET;
+  let sIn = null;
+  let sOut = null;
+  for (let s = 0; s <= path.totalLength; s += 2) {
+    const p = samplePose(path, s);
+    if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) {
+      if (sIn === null) sIn = s;
+      sOut = s;
+    }
+  }
+  return { sIn: sIn ?? path.totalLength, sOut: sOut ?? path.totalLength };
+}
+
 /**
  * 交通 AI 與波次生成控制器
  */
 export class TrafficAI {
   constructor() {
     this.laneSpecs = createAllLaneSpecs();
+    for (const spec of this.laneSpecs) spec.gate = computeGate(spec.path);
+    this.laneConflicts = buildLaneConflictMap(this.laneSpecs);
     this.reset();
   }
 
@@ -271,6 +374,9 @@ export class TrafficAI {
       const jitter = 0.75 + Math.random() * 0.5;
       this.spawnTimer = config.trafficInterval * jitter;
     }
+
+    // 1.5 跨車道碰撞預測：較新的車讓較舊的車（或讓已停住的車）
+    this.computeYieldLimits();
 
     // 2. 依車道分組並由前到後更新車速（同車道防追撞）
     const byLane = new Map();
@@ -333,6 +439,21 @@ export class TrafficAI {
         }
         if (v.honkTimer > 0) v.honkTimer = Math.max(0, v.honkTimer - dt);
 
+        // 被跨車道讓行擋住的時間：停住時累計，順利移動時緩慢遞減（保留一點耐心記錄，讓它擠出去）
+        if (v.yieldLimit !== null && v.speed < 5) v.blockWait = Math.min(YIELD_WAIT_CAP, v.blockWait + dt);
+        else if (v.yieldLimit === null) v.blockWait = Math.max(0, v.blockWait - dt);
+
+        // 跨車道讓行：在預測碰撞點前煞停
+        if (v.yieldLimit !== null) {
+          const room = v.yieldLimit - v.s;
+          const cap = room <= 0.5 ? 0 : Math.sqrt(2 * YIELD_DECEL * room);
+          if (cap < targetSpeed) {
+            targetSpeed = cap;
+            if (targetSpeed < v.speed - 4) v.isBraking = true;
+          }
+        }
+        v.held = targetSpeed < v.maxSpeed * 0.85;
+
         // 平滑加減速
         const accel = targetSpeed < v.speed ? 280 : 130;
         if (v.speed < targetSpeed) {
@@ -351,6 +472,122 @@ export class TrafficAI {
 
     // 3. 移除已離開畫面之車輛
     this.vehicles = this.vehicles.filter((v) => v.s < v.path.totalLength);
+  }
+
+  /**
+   * 為每台車計算 yieldLimit（必須在此弧長前停下），避免與其他車道的車輛互相穿過。
+   *  1. 看正前方路徑：若他車「目前的車身」擋在前方就煞停；雙方互相擋住時，優先權高者先行。
+   *  2. 優先權低者還會提早避開優先權高、且正在移動的車「未來 YIELD_HORIZON 秒」的路徑（等它先過）。
+   *  3. 優先權＝較早出現（id 小）者；被擋太久（blockWait）者升級為最優先，並縮小安全距離慢慢擠出去，
+   *     多車繞圈互卡時就能由等最久的那台打開缺口、其他車依序跟上。等太久仍動不了才穿過（最後手段）。
+   * 同車道前車必然較舊，所以一般情況不會形成互相等待。
+   */
+  computeYieldLimits() {
+    const vs = this.vehicles;
+    for (const v of vs) {
+      const halfL0 = v.length * 0.5;
+      v._stage = v.s + halfL0 < v.gate.sIn ? 'before' : v.s - halfL0 > v.gate.sOut ? 'after' : 'inside';
+      v._patient = v.blockWait >= YIELD_PATIENCE;
+      // 優先權：等太久者 > 已在路口內 > 路口外；同級以 id（較早出現）排序
+      v._key = v._patient ? -1e6 - v.blockWait : (v._stage === 'inside' ? 0 : 1e9) + v.id;
+      v.yieldLimit = null;
+      v._swath = null;
+      v._now = [{ x: v.x, y: v.y, heading: v.heading }];
+    }
+
+    for (const me of vs) {
+      if (me.blockWait >= YIELD_GHOST_TIME || me._stage === 'after') continue; // 最後手段：動不了就穿過去
+      const D = this.lookaheadDistance(me);
+      const margin = me._patient ? 0 : BODY_MARGIN;
+      const stopBack = me._patient ? 2 : YIELD_STOP_BACK;
+      let best = null;
+
+      for (const other of vs) {
+        if (me === other || me.laneId === other.laneId) continue;
+        if (!this.laneConflicts.has(`${me.laneId}|${other.laneId}`)) continue;
+        const ddx = me.x - other.x;
+        const ddy = me.y - other.y;
+        if (ddx * ddx + ddy * ddy > 420 * 420) continue;
+
+        if (me._stage === 'before') {
+          // 進路口前：只確認越過停止線後的一小段路徑，不要求整段暢通。
+          // 擋路者＝任何車目前的位置，以及路口內車輛未來數秒的路徑。
+          const halfL = me.length * 0.5;
+          const lookD = me.gate.sIn - (me.s + halfL) + GATE_LOOK;
+          // 路口內的車、以及比我早抵達停止線附近（即將進入）的車，都視為已「占位」：避開它們未來的路徑
+          const claims =
+            other._stage === 'inside' ||
+            (other._stage === 'before' && other._key < me._key && other.gate.sIn - (other.s + other.length * 0.5) <= GATE_CLAIM);
+          const poses = claims && !me._patient ? this.getSwath(other) : other._now;
+          if (this.firstForwardHit(me, lookD, poses, other.type, margin) !== null) {
+            const gateStop = me.gate.sIn - halfL - GATE_STOP_GAP;
+            if (best === null || gateStop < best) best = gateStop;
+          }
+          continue;
+        }
+
+        let hit = this.firstForwardHit(me, D, other._now, other.type, margin);
+        if (hit !== null && me._key < other._key) {
+          const back = this.firstForwardHit(
+            other,
+            this.lookaheadDistance(other),
+            me._now,
+            me.type,
+            other._patient ? 0 : BODY_MARGIN,
+          );
+          if (back !== null) hit = null; // 互相擋住：優先權高者先行
+        }
+        // 已經貼在一起（實際重疊）：優先權低者原地停住，等對方離開
+        if (hit === null && me._key > other._key && bodiesOverlap(me._now[0], me.type, other._now[0], other.type, 0)) {
+          hit = 0;
+        }
+        if (hit !== null) {
+          const limit = me.s + hit - stopBack;
+          if (best === null || limit < best) best = limit;
+        }
+      }
+      me.yieldLimit = best;
+    }
+  }
+
+  /** 煞停所需的前瞻距離 */
+  lookaheadDistance(v) {
+    const vNext = Math.min(v.maxSpeed, v.speed + VEHICLE_ACCEL * 0.4);
+    return (vNext * vNext) / (2 * YIELD_DECEL) + 36;
+  }
+
+  /** 車輛未來 YIELD_HORIZON 秒內會經過的位置（含目前位置） */
+  getSwath(o) {
+    if (o._swath) return o._swath;
+    const reach = travelDistance(o.speed, o.maxSpeed, YIELD_HORIZON, o.held);
+    const poses = [o._now[0]];
+    for (let d = YIELD_POSE_STEP; d <= reach; d += YIELD_POSE_STEP) {
+      const s = o.s + d;
+      if (s >= o.path.totalLength) break;
+      poses.push(samplePose(o.path, s));
+    }
+    o._swath = poses;
+    return poses;
+  }
+
+  /**
+   * 沿 me 的前方路徑（0..D）尋找第一個會與 poses 重疊的位移；
+   * 回傳 0 代表已貼近安全距離內（需立即停住）；目前車身已實際重疊（已糾纏）或前方無衝突則回傳 null。
+   */
+  firstForwardHit(me, D, poses, oType, margin = BODY_MARGIN) {
+    const meType = me.type;
+    for (let d = 0; d <= D; d += YIELD_POSE_STEP) {
+      const s = me.s + d;
+      if (s >= me.path.totalLength) return null;
+      const pose = d === 0 ? me._now[0] : samplePose(me.path, s);
+      for (const p of poses) {
+        if (bodiesOverlap(pose, meType, p, oType, margin)) {
+          if (d > 0) return d;
+          return bodiesOverlap(pose, meType, p, oType, 0) ? null : 0;
+        }
+      }
+    }
+    return null;
   }
 
   /**
@@ -460,10 +697,14 @@ export class TrafficAI {
       boundingRadius: Math.hypot(specData.length * 0.5, specData.width * 0.5),
       colorIndex: Math.floor(Math.random() * 6),
       path: spec.path,
+      gate: spec.gate,
       s: 0,
       speed: maxSpeed,
       maxSpeed,
       isBraking: false,
+      held: false,
+      yieldLimit: null,
+      blockWait: 0,
       blockedByDog: false,
       waitTime: 0,
       nextHonkAt: HONK_FIRST_WAIT,

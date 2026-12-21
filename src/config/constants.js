@@ -126,6 +126,21 @@ export const HONK_VISUAL_TIME = 0.45;      // 喇叭音波特效持續秒數
 export const DOG_STARTLE_CHANCE = 0.3;     // 待轉格內每隻狗被喇叭嚇到直接出發的機率
 export const DOG_STARTLE_DURATION = 0.7;   // 受驚（跳起＋抖動）動畫秒數，結束後立刻出發
 
+// 車輛之間（跨車道）避讓：以多圓近似車身。車輛可直接開進路口，快撞到時優先權低（較晚出現）的後車減速停下，
+// 等前車通過再出發；若多車互相卡死，等最久的車會小心擠出去，後面的車依序跟上，真的動不了才穿過（避免遊戲卡死）。
+export const YIELD_HORIZON = 2.0;        // 預測較高優先權車輛未來路徑的秒數
+export const GATE_STOP_GAP = 6;          // 在停止線前預留的距離（px）
+export const GATE_CLAIM = 90;            // 距停止線多近算「即將進入」，會占位讓較晚到的車等候（px）
+export const GATE_LOOK = 140;             // 進路口前只確認「越過停止線後」這一小段路徑是否暢通（px）
+export const YIELD_PATIENCE = 2.5;       // 被擋超過幾秒後，取得通行優先並縮小安全距離（慢慢擠出去）
+export const YIELD_GHOST_TIME = 8;       // 被擋超過幾秒仍動不了時，才允許穿過（最後手段，避免整個關卡卡死）
+export const YIELD_WAIT_CAP = 12;        // 等待計時上限（秒）
+export const YIELD_POSE_STEP = 6;        // 沿路徑取樣的間距（px）
+export const YIELD_STOP_BACK = 12;       // 讓行車在預測碰撞點前預留的距離（px）
+export const YIELD_DECEL = 120;          // 計算安全煞停速度用的減速度（px/s²）
+export const VEHICLE_ACCEL = 130;        // 車輛加速度（px/s²）
+export const VEHICLE_BRAKE = 280;        // 車輛煞車減速度（px/s²）
+
 export const TRAFFIC_SPAWN_MARGIN = 76;
 export const SAFE_FOLLOW_GAP = 16;
 export const STORAGE_KEY = 'dog_two_stage_turn_save';

@@ -231,3 +231,19 @@
   * `src/config/constants.js`、`src/engine/game.js`（**修改**）：新增 `DOG_STARTLE_DURATION = 0.7`，「!」特效改為緩慢上飄並與動畫同長。
   * `README.md`、`plan.md`（**修改**）：同步說明。
 
+### 6. 精簡主畫面文字（本次）
+* **檔案異動**：
+  * `index.html`、`styles/main.css`（**修改**）
+    * **目的**：主畫面文字過多，降低資訊雜訊。
+    * **內容**：移除招牌上的「TAIWAN TWO-STAGE TURN」小標；黃底標語改為「閃黃燈六線道大路口，護送狗狗安全過街」；刪除底部操作說明 footer，並清除對應的 `.signboard-kicker`、`.menu-footer` 樣式。
+
+### 7. 車輛之間避免互相穿過（本次）
+* **檔案異動**：
+  * `src/engine/trafficAI.js`（**修改**）
+    * **目的**：原本只有同車道會防追撞，不同方向的車在路口會互相穿過，畫面不自然。
+    * **內容**：以多圓近似車身；進路口前只確認停止線後一小段路徑，並避開路口內與即將進入的車；進入後為正前方的車煞停；多車互卡時等最久者取得優先權慢慢擠出，後車依序跟上，動不了超過 8 秒才穿過。
+  * `src/config/constants.js`（**修改**）
+    * **目的**：集中避讓相關參數，便於調整難度與擁擠程度。
+    * **內容**：新增 `YIELD_*`、`GATE_*`、`VEHICLE_ACCEL`、`VEHICLE_BRAKE`。
+  * `README.md`、`plan.md`（**修改**）：補充車輛避讓規則。
+
