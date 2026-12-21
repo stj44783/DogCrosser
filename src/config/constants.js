@@ -91,27 +91,27 @@ export const SAFE_ZONE_X = 54;
 export const STAGE2_CORRIDOR_Y = 204;
 export const SAFE_EXIT_X = 20;
 
-// 車種規格（維持機車 1×、汽車 2×、大貨車 4× 面積比例）
+// 車種規格（面積約 機車 336 : 汽車 836 : 大貨車 1680）
 export const VEHICLE_TYPES = {
   moto: {
     id: 'moto',
     label: '機車',
     width: 14,
-    length: 24, // 面積 336 (基準 1×)
+    length: 24, // 面積 336
     speedRange: [120, 148],
   },
   car: {
     id: 'car',
     label: '汽車',
     width: 22,
-    length: 38, // 面積 836 (~2.4×)
+    length: 38, // 面積 836 (約機車 2.5×)
     speedRange: [90, 114],
   },
   truck: {
     id: 'truck',
     label: '大貨車',
     width: 28,
-    length: 60, // 面積 1680 (~2× 汽車、5× 機車)
+    length: 60, // 面積 1680 (約汽車 2×、機車 5×)
     speedRange: [66, 84],
   },
 };

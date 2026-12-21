@@ -2,7 +2,7 @@ import { PALETTE } from '../config/palette.js';
 
 /**
  * 360×640 高精細統一像素圖塊系統（嚴格限定 21 色 PALETTE，零抗鋸齒模糊）
- * - 狗狗：18×18 像素（尖耳、捲尾、眼鼻朝向、1px 深色外框、腳底陰影、2 幀動畫）
+ * - 狗狗：18×18 側面像素（尖耳、口鼻、項圈、捲尾、四腿、1px 深色外框、腳底陰影、2 幀走路動畫）
  * - 車輛：機車 24×14、汽車 38×22、大貨車 60×28（含騎士安全帽、擋風玻璃、頭尾燈、車頭貨斗）
  * - 方向：預先產生 8 方向離散像素幀（正交 90° 無損翻轉 + 45° 整數網格取樣修復外框）
  */
@@ -44,46 +44,46 @@ const DOG_PALETTES = [
   { S: PALETTE.furShadow, K: PALETTE.ink, B: PALETTE.tanLight, H: PALETTE.sunCream, L: PALETTE.bellyCream, E: PALETTE.ink, W: PALETTE.paperWhite, C: PALETTE.signalGold, G: PALETTE.asphaltDark },
 ];
 
-// 預設面向右方 (+X)：18×18，外圍具 1px 深咖啡(S)/黑(K)外框，腳底帶陰影(G)
+// 預設面向右方 (+X)：18×18 純側面剪影——尖耳、突出口鼻與黑鼻頭、項圈、捲尾、四條腿，外圍 1px 深色外框，腳底帶陰影(G)
 const DOG_18_FRAME_0 = [
-  '.......SS..SS.....',
-  '......KSBKKSBK....',
-  '......KHBKKHBK....',
-  '.....SHHHHHHHHS...',
-  '.....SHBBBWBBBBK..',
-  '.....KBBBBEBBBBSK.',
-  '.....KBLLLLBBBKKNK',
-  '.SS..KBLLLLLLLLNNK',
-  'SHBK..KCCCCCCCCKK.',
-  'SBBKKKBBBBBBBBBK..',
-  '.KSBBBBBBBBBBBBK..',
-  '..KBBBLLLLLLLLBK..',
-  '..KBBLLLLLLLLBBK..',
-  '...KBBK..KK..KBK..',
-  '...KLLK......KLLK.',
-  '...KKK.......KKK..',
-  '..GGGGGG....GGGGG.',
+  '..................',
+  '..........K...K...',
+  '.........KSK.KSK..',
+  '.........KBHHBBK..',
+  '.KK......KBBBEBBK.',
+  'KSBK.....KBBBBBBBK',
+  'KBSK.....KBLLLLLNK',
+  'KBBK.....KBBLLLLLK',
+  '.KBK.KKKKCCCCCCK..',
+  '.KBBBBBBBBBBBBBK..',
+  '.KBBBBBBBBBBBBBK..',
+  '..KBBBBLLLLLLBBK..',
+  '..KBBBBLLLLLLBBK..',
+  '..KBK.KBK.KBK.KBK.',
+  '..KLK.KLK.KLK.KLK.',
+  '..KKK.KKK.KKK.KKK.',
+  '..GGG.GGG.GGG.GGG.',
   '..................',
 ];
 
 const DOG_18_FRAME_1 = [
   '..................',
-  '.......SS..SS.....',
-  '......KSBKKSBK....',
-  '......KHBKKHBK....',
-  '.....SHHHHHHHHS...',
-  '.....SHBBBWBBBBK..',
-  '.SS..KBBBBEBBBBSK.',
-  'SHBK.KBLLLLBBBKKNK',
-  'SBBK.KBLLLLLLLLNNK',
-  '.KSKK.KCCCCCCCCKK.',
-  '..KBBBBBBBBBBBBK..',
-  '..KBBBLLLLLLLLBK..',
-  '...KBLLLLLLLLBBK..',
-  '..KBBK...KK...KBK.',
-  '.KLLK..........KLL',
-  '.KKK...........KKK',
-  '.GGGGG......GGGGGG',
+  '..........K...K...',
+  '.........KSK.KSK..',
+  '.........KBHHBBK..',
+  '.KK......KBBBEBBK.',
+  'KSBK.....KBBBBBBBK',
+  'KBSK.....KBLLLLLNK',
+  'KBBK.....KBBLLLLLK',
+  '.KBK.KKKKCCCCCCK..',
+  '.KBBBBBBBBBBBBBK..',
+  '.KBBBBBBBBBBBBBK..',
+  '..KBBBBLLLLLLBBK..',
+  '..KBBBBLLLLLLBBK..',
+  '.KBK..KBK..KBK.KBK',
+  '.KLK..KLK..KLK.KLK',
+  '.KKK..KKK..KKK.KKK',
+  '.GGG..GGG..GGG.GGG',
   '..................',
 ];
 
