@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>狗才待轉｜台灣兩段式左轉挑戰</title>
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- 主畫面 (Main Menu) -->
+    <section id="screen-menu" class="screen screen-menu active" aria-label="主畫面">
+      <div class="menu-topbar">
+        <div class="signal-plaque">
+          <span class="signal-led" aria-hidden="true"></span>
+          <span class="signal-text">號誌故障・無管制路口</span>
+        </div>
+        <button id="btn-sound-menu" class="px-icon-btn" type="button" aria-label="切換音效" title="切換音效">
+          <canvas class="px-icon" data-icon="soundOn" width="12" height="12"></canvas>
+        </button>
+      </div>
+
+      <!-- 台灣老式交通標誌／街頭鐵皮招牌 -->
+      <header class="sign-assembly">
+        <div class="street-signboard">
+          <span class="rivet rivet-tl" aria-hidden="true"></span>
+          <span class="rivet rivet-tr" aria-hidden="true"></span>
+          <span class="rivet rivet-bl" aria-hidden="true"></span>
+          <span class="rivet rivet-br" aria-hidden="true"></span>
+
+          <div class="signboard-inner">
+            <div class="signboard-top">
+              <canvas class="px-sign-emblem" data-icon="turnSign" width="16" height="16"></canvas>
+              <div class="signboard-labels">
+                <span class="signboard-kicker">TAIWAN TWO-STAGE TURN</span>
+                <span class="signboard-route">機慢車兩段式左轉路口</span>
+              </div>
+              <canvas id="menu-dog-mascot" class="px-dog-mascot" width="18" height="18" aria-hidden="true"></canvas>
+            </div>
+            <h1 class="game-title">狗才待轉</h1>
+          </div>
+        </div>
+        <div class="sign-poles" aria-hidden="true">
+          <span class="sign-pole"></span>
+          <span class="sign-pole"></span>
+        </div>
+        <div class="sign-sub-plaque">
+          <p class="tagline">閃黃燈六線道大路口，兩段式點擊護送狗狗安全過街</p>
+        </div>
+      </header>
+
+      <!-- 台灣車牌框輸入區（非一般網頁表單框） -->
+      <div class="menu-controls-wrap">
+        <div class="license-plate" id="license-plate-frame">
+          <div class="plate-header">
+            <span class="plate-bolt" aria-hidden="true"></span>
+            <label for="input-player-name" class="plate-title">TAIWAN · 駕駛車牌</label>
+            <span class="super-seal hidden" id="menu-super-badge">SUPER USER</span>
+            <span class="plate-bolt" aria-hidden="true"></span>
+          </div>
+          <div class="plate-body">
+            <input
+              id="input-player-name"
+              class="plate-input"
+              type="text"
+              maxlength="16"
+              placeholder="輸入車主名稱"
+              autocomplete="off"
+            />
+          </div>
+        </div>
+
+        <div class="mode-grid">
+          <button id="btn-stage-mode" class="street-mode-btn mode-primary" type="button">
+            <span class="mode-btn-title">關卡模式</span>
+            <span class="mode-btn-desc" id="menu-stage-summary">挑戰漸進車陣</span>
+          </button>
+          <button id="btn-endless-mode" class="street-mode-btn mode-secondary" type="button">
+            <span class="mode-btn-title">無盡模式</span>
+            <span class="mode-btn-desc">極限護送挑戰</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 街頭鐵牌紀錄欄 -->
+      <div class="notice-board" aria-live="polite">
+        <div class="notice-row">
+          <span class="notice-label">車牌識別</span>
+          <span class="notice-value" id="menu-display-name">未領牌玩家</span>
+        </div>
+        <div class="notice-divider" aria-hidden="true"></div>
+        <div class="notice-row">
+          <span class="notice-label">無盡最高紀錄</span>
+          <span class="notice-value notice-score" id="menu-endless-best">0 隻</span>
+        </div>
+      </div>
+
+      <footer class="menu-footer">
+        <p>點擊「前往待轉車格」與「從待轉車格出發」進行兩段待轉</p>
+      </footer>
+    </section>
+
+    <!-- 關卡選擇畫面 (Stage Select) -->
+    <section id="screen-stages" class="screen screen-stages" aria-label="關卡選擇">
+      <header class="sub-header">
+        <button id="btn-stages-back" class="px-btn px-btn-outline px-btn-sm" type="button">
+          <canvas class="px-icon" data-icon="back" width="12" height="12"></canvas>
+          <span>返回</span>
+        </button>
+        <h2 class="sub-title">選擇關卡</h2>
+        <span class="stage-progress-tag" id="stages-cleared-count">0 / 10</span>
+      </header>
+
+      <div id="stage-grid" class="stage-grid" role="list"></div>
+    </section>
+
+    <!-- 遊戲主畫面 (Gameplay HUD + Canvas + Street Push-Buttons) -->
+    <section id="screen-game" class="screen screen-game" aria-label="遊戲畫面">
+      <!-- 頂部資訊列 -->
+      <header class="hud-bar">
+        <div class="hud-left">
+          <span id="hud-mode-label" class="hud-tag">STAGE 1</span>
+          <span id="hud-primary-stat" class="hud-stat">0 / 3</span>
+        </div>
+        <div class="hud-center" id="hud-secondary-wrap">
+          <span id="hud-secondary-label" class="hud-sub-label">待轉中</span>
+          <span id="hud-secondary-stat" class="hud-sub-stat">0</span>
+        </div>
+        <div class="hud-actions">
+          <button id="btn-sound-hud" class="px-icon-btn" type="button" aria-label="切換音效" title="切換音效">
+            <canvas class="px-icon" data-icon="soundOn" width="12" height="12"></canvas>
+          </button>
+          <button id="btn-pause" class="px-icon-btn" type="button" aria-label="暫停" title="暫停">
+            <canvas class="px-icon" data-icon="pause" width="12" height="12"></canvas>
+          </button>
+        </div>
+      </header>
+
+      <!-- 中央 360×640 手機直向像素畫布 -->
+      <main class="canvas-stage">
+        <div class="canvas-frame">
+          <canvas id="game-canvas" width="360" height="640"></canvas>
+        </div>
+
+        <!-- 暫停彈窗 -->
+        <div id="overlay-pause" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+          <div class="modal-card">
+            <div class="modal-tag tag-neutral">PAUSED</div>
+            <h3 id="pause-title" class="modal-title">遊戲暫停</h3>
+            <p class="modal-desc" id="pause-subtitle">路口車流暫時凍結，準備好隨時繼續。</p>
+            <div class="modal-actions">
+              <button id="btn-resume" class="px-btn px-btn-primary" type="button">繼續遊戲</button>
+              <button id="btn-restart-pause" class="px-btn px-btn-outline" type="button">重新開始</button>
+              <button id="btn-menu-pause" class="px-btn px-btn-danger" type="button">返回主頁</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 過關結算彈窗 -->
+        <div id="overlay-clear" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="clear-title">
+          <div class="modal-card">
+            <div class="modal-tag tag-success">STAGE CLEAR</div>
+            <h3 id="clear-title" class="modal-title">全數安全待轉！</h3>
+            <p class="modal-desc" id="clear-desc">已成功護送所有狗狗穿越混亂路口。</p>
+            <div class="modal-actions">
+              <button id="btn-next-stage" class="px-btn px-btn-primary" type="button">下一關</button>
+              <button id="btn-retry-clear" class="px-btn px-btn-outline" type="button">再玩一次</button>
+              <button id="btn-stages-clear" class="px-btn px-btn-outline" type="button">關卡列表</button>
+              <button id="btn-menu-clear" class="px-btn px-btn-neutral" type="button">返回主頁</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 失敗結算彈窗 -->
+        <div id="overlay-gameover" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+          <div class="modal-card">
+            <div class="modal-tag tag-error">CRASH</div>
+            <h3 id="gameover-title" class="modal-title">發生碰撞</h3>
+            <p class="modal-desc" id="gameover-desc">沒抓準車流空檔，下次再注意左右來車。</p>
+            <div id="gameover-score-box" class="score-summary">
+              <div class="score-row">
+                <span class="score-label" id="gameover-stat-label">本局成績</span>
+                <strong class="score-val" id="gameover-stat-value">0</strong>
+              </div>
+              <div class="score-row" id="gameover-best-row">
+                <span class="score-label">歷史最高</span>
+                <strong class="score-val" id="gameover-best-value">0</strong>
+              </div>
+              <div id="gameover-new-record" class="new-record-banner hidden">已刷新本機最高紀錄</div>
+            </div>
+            <div class="modal-actions">
+              <button id="btn-retry-gameover" class="px-btn px-btn-primary" type="button">再試一次</button>
+              <button id="btn-stages-gameover" class="px-btn px-btn-outline hidden" type="button">關卡列表</button>
+              <button id="btn-menu-gameover" class="px-btn px-btn-neutral" type="button">返回主頁</button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- 底部街頭實體按鈕操控台 -->
+      <footer class="street-ctrl-housing">
+        <div class="ctrl-housing-header">
+          <span class="housing-screw" aria-hidden="true"></span>
+          <span class="housing-label">兩段式待轉控制鈕</span>
+          <span class="housing-screw" aria-hidden="true"></span>
+        </div>
+        <div class="controls-bar">
+          <div class="push-btn-well">
+            <button id="btn-to-box" class="street-push-btn push-btn-a" type="button">
+              <span class="push-top">
+                <span class="push-key">A</span>
+                <span class="push-count" id="ctrl-queue-count">排隊中: 0</span>
+              </span>
+              <span class="push-body">
+                <canvas class="px-icon" data-icon="arrowUpRight" width="12" height="12"></canvas>
+                <span class="push-main">前往待轉車格</span>
+              </span>
+            </button>
+          </div>
+          <div class="push-btn-well">
+            <button id="btn-from-box" class="street-push-btn push-btn-b" type="button">
+              <span class="push-top">
+                <span class="push-key">B</span>
+                <span class="push-count" id="ctrl-box-count">待轉格: 0</span>
+              </span>
+              <span class="push-body">
+                <canvas class="px-icon" data-icon="arrowLeft" width="12" height="12"></canvas>
+                <span class="push-main">從待轉車格出發</span>
+              </span>
+            </button>
+          </div>
+        </div>
+      </footer>
+    </section>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

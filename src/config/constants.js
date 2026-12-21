@@ -1,0 +1,121 @@
+/**
+ * 360×640 手機直向像素網格常數（透過 CSS 整數倍縮放，保持 image-rendering: pixelated）
+ */
+
+export const CANVAS_WIDTH = 360;
+export const CANVAS_HEIGHT = 640;
+
+// 路口中心點（微向上偏移，讓下方南向排隊區有充足空間）
+export const CX = 180;
+export const CY = 290;
+
+// 車道幾何（台灣右行制：雙向六線道，每向 3 線道，容納 28px 寬大貨車）
+export const LANE_WIDTH = 34;
+export const MEDIAN_HALF = 3; // 中央雙黃線半寬 3px（總寬 6px）
+export const ROAD_HALF = MEDIAN_HALF + LANE_WIDTH * 3; // 105px -> 總路寬 210px
+
+export const BOX_LEFT = CX - ROAD_HALF;   // 75
+export const BOX_RIGHT = CX + ROAD_HALF;  // 285
+export const BOX_TOP = CY - ROAD_HALF;    // 185
+export const BOX_BOTTOM = CY + ROAD_HALF; // 395
+
+// 停止線位置（距離路口邊緣留出斑馬線空間）
+export const STOP_OFFSET = 20;
+export const STOP_NORTH = BOX_TOP - STOP_OFFSET;    // 165
+export const STOP_SOUTH = BOX_BOTTOM + STOP_OFFSET; // 415
+export const STOP_WEST = BOX_LEFT - STOP_OFFSET;    // 55
+export const STOP_EAST = BOX_RIGHT + STOP_OFFSET;   // 305
+
+// 各方向車道中心座標（0=內側左轉, 1=中間直行, 2=外側右轉）
+export const LANE_CENTERS = {
+  N: [
+    CX + MEDIAN_HALF + LANE_WIDTH * 0.5, // 200
+    CX + MEDIAN_HALF + LANE_WIDTH * 1.5, // 234
+    CX + MEDIAN_HALF + LANE_WIDTH * 2.5, // 268
+  ],
+  S: [
+    CX - MEDIAN_HALF - LANE_WIDTH * 0.5, // 160
+    CX - MEDIAN_HALF - LANE_WIDTH * 1.5, // 126
+    CX - MEDIAN_HALF - LANE_WIDTH * 2.5, // 92
+  ],
+  E: [
+    CY + MEDIAN_HALF + LANE_WIDTH * 0.5, // 310
+    CY + MEDIAN_HALF + LANE_WIDTH * 1.5, // 344
+    CY + MEDIAN_HALF + LANE_WIDTH * 2.5, // 378
+  ],
+  W: [
+    CY - MEDIAN_HALF - LANE_WIDTH * 0.5, // 270
+    CY - MEDIAN_HALF - LANE_WIDTH * 1.5, // 236
+    CY - MEDIAN_HALF - LANE_WIDTH * 2.5, // 202
+  ],
+};
+
+// 狗狗排隊與待轉格配置（18×18 Sprite，方案 A）
+export const DOG_QUEUE_MAX = 4;
+export const DOG_BOX_CAPACITY = 6;
+export const DOG_SPEED = 136; // px/s
+export const DOG_RADIUS = 6.5;
+
+// 排隊點：下方外側右轉道靠路緣位置（與右轉車保持側向空間）
+export const DOG_QUEUE_X = 289;
+export const DOG_QUEUE_SLOTS = [
+  { x: DOG_QUEUE_X, y: 432 },
+  { x: DOG_QUEUE_X, y: 458 },
+  { x: DOG_QUEUE_X, y: 484 },
+  { x: DOG_QUEUE_X, y: 510 },
+];
+export const DOG_SPAWN_POS = { x: DOG_QUEUE_X, y: 624 };
+
+// 路口內待轉格區域（依台灣標準路口：設於右側橫向來車停止線前、路口框內東北側）
+export const WAITING_BOX_RECT = {
+  x: 251,
+  y: 189,
+  w: 32,
+  h: 88,
+};
+
+export const WAITING_BOX_SLOTS = [
+  { x: 260, y: 204 },
+  { x: 274, y: 204 },
+  { x: 260, y: 233 },
+  { x: 274, y: 233 },
+  { x: 260, y: 262 },
+  { x: 274, y: 262 },
+];
+
+// 待轉第一段中繼點（沿著路口右側穿越東西向車流進入待轉格）
+export const STAGE1_CORRIDOR_X = 278;
+
+// 西向安全區域（抵達 x <= SAFE_ZONE_X 即安全過關）
+export const SAFE_ZONE_X = 54;
+export const STAGE2_CORRIDOR_Y = 204;
+export const SAFE_EXIT_X = 20;
+
+// 車種規格（維持機車 1×、汽車 2×、大貨車 4× 面積比例）
+export const VEHICLE_TYPES = {
+  moto: {
+    id: 'moto',
+    label: '機車',
+    width: 14,
+    length: 24, // 面積 336 (基準 1×)
+    speedRange: [120, 148],
+  },
+  car: {
+    id: 'car',
+    label: '汽車',
+    width: 22,
+    length: 38, // 面積 836 (~2.4×)
+    speedRange: [90, 114],
+  },
+  truck: {
+    id: 'truck',
+    label: '大貨車',
+    width: 28,
+    length: 60, // 面積 1680 (~2× 汽車、5× 機車)
+    speedRange: [66, 84],
+  },
+};
+
+export const TRAFFIC_SPAWN_MARGIN = 76;
+export const SAFE_FOLLOW_GAP = 16;
+export const STORAGE_KEY = 'dog_two_stage_turn_save';
