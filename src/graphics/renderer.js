@@ -1,4 +1,5 @@
 import {
+  DOG_STARTLE_DURATION,
   BOX_BOTTOM,
   BOX_LEFT,
   BOX_RIGHT,
@@ -402,17 +403,43 @@ export class Renderer {
     const drawX = Math.round(v.x - sprite.width * 0.5);
     const drawY = Math.round(v.y - sprite.height * 0.5);
     ctx.drawImage(sprite, drawX, drawY);
+
+    // 按喇叭：車頭前方閃現音波
+    if (v.honkTimer > 0) {
+      const reach = v.length * 0.5 + 3 + (v.honkTimer < 0.25 ? 4 : 0);
+      const fx = Math.round(v.x + Math.cos(v.heading) * reach);
+      const fy = Math.round(v.y + Math.sin(v.heading) * reach);
+      const px = -Math.sin(v.heading);
+      const py = Math.cos(v.heading);
+      ctx.fillStyle = PALETTE.sunCream;
+      for (const k of [-6, -3, 0, 3, 6]) {
+        ctx.fillRect(Math.round(fx + px * k), Math.round(fy + py * k), 2, 2);
+      }
+    }
   }
 
   drawDog(ctx, d, time) {
-    const isMoving = d.state === 'TO_SLOT' || d.state === 'TO_BOX' || d.state === 'TO_EXIT';
+    const isMoving =
+      d.state === 'TO_SLOT' || d.state === 'TO_BOX' || d.state === 'TO_EXIT' || d.state === 'STARTLED';
     // 走路採 2 幀快步動畫，待命採緩慢 2 幀呼吸／搖尾動畫
     const frame = isMoving
       ? Math.floor(d.animTimer * 8) % 2
       : Math.floor(d.animTimer * 2.4) % 2;
     const sprite = getDogSprite(d.variant, frame);
-    const dx = Math.round(d.x);
-    const dy = Math.round(d.y);
+    let dx = Math.round(d.x);
+    let dy = Math.round(d.y);
+
+    // 受驚動畫：前半段跳起（拋物線），全程左右高頻抖動，皆為整數像素位移
+    if (d.state === 'STARTLED') {
+      const t = Math.min(1, d.startleTimer / DOG_STARTLE_DURATION);
+      const jumpPhase = 0.5;
+      if (t < jumpPhase) {
+        const u = t / jumpPhase;
+        dy -= Math.round(4 * u * (1 - u) * 10);
+      }
+      const amp = t < jumpPhase ? 1 : 2;
+      dx += (Math.floor(d.startleTimer * 40) % 2 === 0 ? -amp : amp);
+    }
 
     // 待轉格內安全保護框
     if (d.state === 'IN_BOX') {
@@ -439,6 +466,7 @@ export class Renderer {
 
     const faceLeft =
       d.state === 'IN_BOX' ||
+      d.state === 'STARTLED' ||
       d.state === 'TO_EXIT' ||
       d.state === 'TO_BOX' ||
       Math.cos(d.heading) < -0.1;

@@ -116,6 +116,16 @@ export const VEHICLE_TYPES = {
   },
 };
 
+// 待轉格被占用時的右側來車行為
+export const VEHICLE_BOX_STOP_GAP = 6;     // 車頭與狗狗安全圈之間預留的停車間距（px）
+export const VEHICLE_BLOCK_DECEL = 180;    // 接近待轉格時用於計算安全煞停速度的減速度（px/s²）
+export const HONK_FIRST_WAIT = 5;          // 停等超過幾秒後，第一次判定是否按喇叭
+export const HONK_INTERVAL = 2;            // 之後每隔幾秒再判定一次
+export const HONK_CHANCE = 0.5;            // 每次判定按喇叭的機率
+export const HONK_VISUAL_TIME = 0.45;      // 喇叭音波特效持續秒數
+export const DOG_STARTLE_CHANCE = 0.3;     // 待轉格內每隻狗被喇叭嚇到直接出發的機率
+export const DOG_STARTLE_DURATION = 0.7;   // 受驚（跳起＋抖動）動畫秒數，結束後立刻出發
+
 export const TRAFFIC_SPAWN_MARGIN = 76;
 export const SAFE_FOLLOW_GAP = 16;
 export const STORAGE_KEY = 'dog_two_stage_turn_save';

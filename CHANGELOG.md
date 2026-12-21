@@ -203,3 +203,31 @@
   * `src/graphics/sprites.js`（**修改**）
     * **目的**：原 `18×18` 3/4 視角狗狗輪廓不清，在遊戲縮放下難以辨識為狗。
     * **內容**：重繪為純側面剪影（尖耳、突出口鼻與鼻頭、項圈、捲尾、四條腿、1px 深色外框與腳底陰影），第二幀四腿錯開形成走路動畫；沿用 21 色色票與 4 種毛色。
+
+### 4. 待轉區讓行、車輛按喇叭與狗狗受驚（本次）
+* **檔案異動**：
+  * `src/engine/trafficAI.js`（**修改**）
+    * **目的**：原本右側來車會直接穿過停在待轉區的狗，不符合現實，且讓待轉區等同無敵。
+    * **內容**：新增 `getBoxStopLimit()` 沿路徑計算停車位置並限速煞停；排頭停等車輛 5 秒後 50% 按喇叭、之後每 2 秒再判定。
+  * `src/engine/dogManager.js`（**修改**）
+    * **目的**：支援喇叭驚嚇讓指定狗狗直接出發。
+    * **內容**：新增 `getBoxDogs()`、`scareBoxDogs()`，並將出發流程抽成 `startExit()`（`dispatchFromBox()` 沿用）。
+  * `src/engine/game.js`、`src/engine/audio.js`、`src/graphics/renderer.js`、`src/graphics/sprites.js`（**修改**）
+    * **目的**：串接喇叭事件與回饋。
+    * **內容**：`handleHonk()` 播放雙音喇叭、每隻狗 30% 受驚衝出並顯示「!」；車頭閃現音波；新增 `!` 點陣字形。
+  * `src/config/constants.js`（**修改**）
+    * **目的**：集中喇叭與停車相關參數，方便調整。
+    * **內容**：新增 `HONK_*`、`DOG_STARTLE_CHANCE`、`VEHICLE_BOX_STOP_GAP`、`VEHICLE_BLOCK_DECEL`。
+  * `README.md`、`plan.md`（**修改**）：補充新規則說明。
+
+### 5. 狗狗受驚跳起抖動動畫（本次）
+* **檔案異動**：
+  * `src/engine/dogManager.js`（**修改**）
+    * **目的**：受驚反應原本是瞬間出發，過於生硬。
+    * **內容**：新增 `STARTLED` 狀態，被嚇到的狗立即退出 FIFO、原地停留 `DOG_STARTLE_DURATION` 後才呼叫 `startExit()`；動畫期間仍計入 `getBoxDogs()`，車輛持續避讓。
+  * `src/graphics/renderer.js`（**修改**）
+    * **目的**：呈現「嚇一跳」的視覺效果。
+    * **內容**：前半段拋物線跳起（最高約 10px），全程整數像素左右抖動（前半 ±1、後半 ±2），並使用快步動畫幀。
+  * `src/config/constants.js`、`src/engine/game.js`（**修改**）：新增 `DOG_STARTLE_DURATION = 0.7`，「!」特效改為緩慢上飄並與動畫同長。
+  * `README.md`、`plan.md`（**修改**）：同步說明。
+

@@ -93,6 +93,12 @@ DogCrosser/
     * 生成另需通過起點車距檢查（`hasSpawnClearance`）、全場車輛上限 `maxVehicles`，並依 `platoonChance` 機率連發第二台形成車隊。
     * 高難度階段會縮短週期與空檔、增加車輛數。注意空檔僅約束 **生成時機**，車輛抵達路口時間因車速與車種而異，實際空檔仍需玩家觀察判斷。
 
+### 4.1.1 待轉區讓行與喇叭驚嚇
+* 每幀 `GameEngine` 將待轉格內靜止的狗狗（`IN_BOX`）傳入 `TrafficAI.update()`；車輛沿自身路徑向前掃描，找出車頭進入狗狗安全圈（`DOG_RADIUS + 車寬/2 + 3`）的位置，並以 `sqrt(2·a·距離)` 限速於該位置前 `VEHICLE_BOX_STOP_GAP`（6px）停下（尾燈亮起）。已開進安全圈的車輛來不及停，照常通過。
+* 只有「排頭」被擋住的車會不耐煩：停下（速度 < 8）累計等待時間，滿 `HONK_FIRST_WAIT`（5s）後以 `HONK_CHANCE`（50%）判定按喇叭，之後每 `HONK_INTERVAL`（2s）再判定；狗離開則等待歸零。
+* 每次喇叭由 `GameEngine.handleHonk()` 處理：播放音效，並對待轉格內每隻狗以 `DOG_STARTLE_CHANCE`（30%）判定被嚇到，被嚇到的狗立即退出 FIFO 並進入 `STARTLED` 狀態：原地跳起＋左右抖動 `DOG_STARTLE_DURATION`（0.7s，位置不變、不參與碰撞，車輛仍須避讓），頭上冒出紅色「!」，動畫結束後不論順序直接以第二段路徑衝出，途中碰撞仍判失敗。相關常數集中於 `constants.js`。
+* 注意：停等車隊占用 `maxVehicles` 名額，等待期間全場新車生成會變少。
+
 ### 4.2 精準碰撞偵測（`collision.js`）
 * 因轉彎車輛具備任意旋轉角度 `heading`，若使用普通軸對齊矩形（AABB）會產生過大的透明誤判區域，影響玩家體感。
 * 目前遊戲實際使用 **圓形（狗狗，`DOG_RADIUS = 6.5`）對旋轉矩形（車輛 OBB）** 檢測 `checkDogVehicleCollision`：

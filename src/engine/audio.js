@@ -68,6 +68,12 @@ export class SoundFX {
     });
   }
 
+  playHonk() {
+    // 雙音鋸齒波模擬短促汽車喇叭
+    this.playTone(311, 300, 0.22, 'sawtooth', 0.07, 0);
+    this.playTone(392, 380, 0.22, 'sawtooth', 0.06, 0);
+  }
+
   playCrash() {
     this.playTone(220, 55, 0.32, 'sawtooth', 0.12, 0);
     this.playTone(150, 42, 0.28, 'square', 0.08, 0.04);

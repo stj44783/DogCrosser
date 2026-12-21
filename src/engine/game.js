@@ -1,6 +1,7 @@
 import { PALETTE } from '../config/palette.js';
 import { getEndlessConfig, getStageConfig } from '../config/stages.js';
 import { markStageCleared, updateEndlessHighScore } from '../storage.js';
+import { DOG_STARTLE_CHANCE } from '../config/constants.js';
 import { checkDogVehicleCollision } from './collision.js';
 import { DogManager } from './dogManager.js';
 import { TrafficAI } from './trafficAI.js';
@@ -153,7 +154,9 @@ export class GameEngine {
     const prevQueue = this.dogManager.getQueueCount();
     const prevBox = this.dogManager.getBoxCount();
 
-    this.trafficAI.update(dt, this.currentConfig);
+    this.trafficAI.update(dt, this.currentConfig, this.dogManager.getBoxDogs(), {
+      onHonk: (vehicle) => this.handleHonk(vehicle),
+    });
     this.dogManager.update(dt, {
       onDogSafe: (dog, safeCount) => {
         this.audio.playSafe();
@@ -183,6 +186,27 @@ export class GameEngine {
         }
       }
     }
+  }
+
+  /**
+   * 右側來車被待轉區的狗擋住太久而按喇叭：待轉格內每隻狗有機率被嚇到直接衝出
+   */
+  handleHonk(vehicle) {
+    this.audio.playHonk();
+    const startled = this.dogManager.scareBoxDogs(DOG_STARTLE_CHANCE);
+    for (const dog of startled) {
+      this.particles.push({
+        x: dog.x,
+        y: dog.y - 14,
+        vx: 0,
+        vy: -10,
+        color: PALETTE.alertRed,
+        text: '!',
+        life: 0.7,
+        maxLife: 0.7,
+      });
+    }
+    if (startled.length > 0) this.emitHud();
   }
 
   handleStageClear() {

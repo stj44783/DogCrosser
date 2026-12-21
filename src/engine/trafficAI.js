@@ -5,9 +5,16 @@ import {
   BOX_TOP,
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
+  DOG_RADIUS,
+  HONK_CHANCE,
+  HONK_FIRST_WAIT,
+  HONK_INTERVAL,
+  HONK_VISUAL_TIME,
   LANE_CENTERS,
   SAFE_FOLLOW_GAP,
   TRAFFIC_SPAWN_MARGIN,
+  VEHICLE_BLOCK_DECEL,
+  VEHICLE_BOX_STOP_GAP,
   VEHICLE_TYPES,
 } from '../config/constants.js';
 
@@ -236,7 +243,13 @@ export class TrafficAI {
     }
   }
 
-  update(dt, config) {
+  /**
+   * @param {number} dt
+   * @param {object} config 關卡／無盡難度設定
+   * @param {Array} boxDogs 目前靜止停在待轉格內的狗狗（車輛必須停下等候）
+   * @param {{onHonk?: (vehicle: object) => void}} callbacks
+   */
+  update(dt, config, boxDogs = [], callbacks = {}) {
     this.waveTimer += dt;
     this.spawnTimer -= dt;
 
@@ -291,6 +304,35 @@ export class TrafficAI {
           }
         }
 
+        // 待轉格內有狗：車頭需在狗狗安全圈前停下，並依停等時間判定是否按喇叭
+        const stopLimit = this.getBoxStopLimit(v, boxDogs);
+        v.blockedByDog = false;
+        if (stopLimit !== null) {
+          const room = stopLimit - v.s;
+          const cap = room <= 0.5 ? 0 : Math.sqrt(2 * VEHICLE_BLOCK_DECEL * room);
+          if (cap < targetSpeed) {
+            targetSpeed = cap;
+            v.isBraking = true;
+            v.blockedByDog = true;
+          }
+        }
+        // 只有排頭（前車未同樣被擋）的車會不耐煩按喇叭
+        const isLeadWaiter = v.blockedByDog && !(i > 0 && list[i - 1].blockedByDog);
+        if (!isLeadWaiter) {
+          v.waitTime = 0;
+          v.nextHonkAt = HONK_FIRST_WAIT;
+        } else if (v.speed < 8) {
+          v.waitTime += dt;
+          if (v.waitTime >= v.nextHonkAt) {
+            v.nextHonkAt += HONK_INTERVAL;
+            if (Math.random() < HONK_CHANCE) {
+              v.honkTimer = HONK_VISUAL_TIME;
+              callbacks.onHonk?.(v);
+            }
+          }
+        }
+        if (v.honkTimer > 0) v.honkTimer = Math.max(0, v.honkTimer - dt);
+
         // 平滑加減速
         const accel = targetSpeed < v.speed ? 280 : 130;
         if (v.speed < targetSpeed) {
@@ -309,6 +351,38 @@ export class TrafficAI {
 
     // 3. 移除已離開畫面之車輛
     this.vehicles = this.vehicles.filter((v) => v.s < v.path.totalLength);
+  }
+
+  /**
+   * 回傳車輛沿路徑「必須停下的弧長位置」；若前方路徑不會碰到待轉格內的狗狗則回傳 null。
+   * 已經開進狗狗安全圈的車輛視為來不及停，照常通過。
+   */
+  getBoxStopLimit(v, boxDogs) {
+    if (!boxDogs || boxDogs.length === 0) return null;
+    const halfL = v.length * 0.5;
+    const reach = DOG_RADIUS + v.width * 0.5 + 3;
+    const reachSq = reach * reach;
+    const startS = v.s + halfL;
+    const endS = Math.min(v.path.totalLength, startS + 160);
+    let best = null;
+
+    for (const dog of boxDogs) {
+      const near = (s) => {
+        const p = samplePose(v.path, s);
+        const dx = p.x - dog.x;
+        const dy = p.y - dog.y;
+        return dx * dx + dy * dy < reachSq;
+      };
+      if (near(startS)) continue;
+      for (let s = startS + 2; s <= endS; s += 2) {
+        if (near(s)) {
+          const limit = s - halfL - VEHICLE_BOX_STOP_GAP;
+          if (best === null || limit < best) best = limit;
+          break;
+        }
+      }
+    }
+    return best;
   }
 
   isPhaseInGapWindow(phase, config) {
@@ -390,6 +464,10 @@ export class TrafficAI {
       speed: maxSpeed,
       maxSpeed,
       isBraking: false,
+      blockedByDog: false,
+      waitTime: 0,
+      nextHonkAt: HONK_FIRST_WAIT,
+      honkTimer: 0,
       x: pose.x,
       y: pose.y,
       heading: pose.heading,

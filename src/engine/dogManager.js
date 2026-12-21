@@ -4,6 +4,7 @@ import {
   DOG_QUEUE_SLOTS,
   DOG_SPAWN_POS,
   DOG_SPEED,
+  DOG_STARTLE_DURATION,
   SAFE_EXIT_X,
   SAFE_ZONE_X,
   STAGE1_CORRIDOR_X,
@@ -45,6 +46,11 @@ export class DogManager {
     return this.boxOrder.length;
   }
 
+  /** 目前仍停在待轉格內的狗狗（含正在受驚動畫中的，車輛仍須避讓） */
+  getBoxDogs() {
+    return this.dogs.filter((d) => d.state === 'IN_BOX' || d.state === 'STARTLED');
+  }
+
   getActiveMovingDogs() {
     return this.dogs.filter((d) => d.state === 'TO_BOX' || d.state === 'TO_EXIT');
   }
@@ -84,6 +90,13 @@ export class DogManager {
         }
       } else if (dog.state === 'IN_BOX') {
         dog.heading = Math.PI;
+      } else if (dog.state === 'STARTLED') {
+        // 原地跳起抖動（位置不變、不參與碰撞），動畫結束後直接衝出
+        dog.heading = Math.PI;
+        dog.startleTimer += dt;
+        if (dog.startleTimer >= DOG_STARTLE_DURATION) {
+          this.startExit(dog);
+        }
       } else if (dog.state === 'TO_EXIT') {
         const finished = this.followWaypoints(dog, DOG_SPEED, dt);
         // 一旦越過西向停止線安全線即算安全抵達
@@ -150,7 +163,29 @@ export class DogManager {
    */
   dispatchFromBox() {
     if (this.boxOrder.length === 0) return null;
-    const dog = this.boxOrder.shift();
+    return this.startExit(this.boxOrder[0]);
+  }
+
+  /**
+   * 喇叭驚嚇：待轉格內每隻狗各自以 chance 機率不等指令直接衝出（不一定是 FIFO 第一順位）
+   */
+  scareBoxDogs(chance) {
+    const startled = [];
+    for (const dog of [...this.boxOrder]) {
+      if (Math.random() < chance) {
+        // 立刻退出 FIFO（玩家不能再派遣它），但仍佔著格位直到動畫結束
+        this.boxOrder.splice(this.boxOrder.indexOf(dog), 1);
+        dog.state = 'STARTLED';
+        dog.startleTimer = 0;
+        startled.push(dog);
+      }
+    }
+    return startled;
+  }
+
+  startExit(dog) {
+    const idx = this.boxOrder.indexOf(dog);
+    if (idx !== -1) this.boxOrder.splice(idx, 1);
     if (dog.boxSlotIndex !== -1) {
       this.reservedBoxSlots.delete(dog.boxSlotIndex);
       dog.boxSlotIndex = -1;
